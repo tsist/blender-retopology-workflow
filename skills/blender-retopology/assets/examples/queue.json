@@ -1,0 +1,20 @@
+{
+  "items": [
+    {
+      "id": "guided",
+      "source": "tools/blenderctl/retopo_runtime/Sleeve.blend",
+      "object": "Sleeve",
+      "route": "guided"
+    },
+    {
+      "id": "ring",
+      "source": "tools/blenderctl/retopo_runtime/Sleeve.blend",
+      "object": "Sleeve",
+      "route": "ring",
+      "options": {
+        "segments": 48,
+        "diameter_mm": 2
+      }
+    }
+  ]
+}

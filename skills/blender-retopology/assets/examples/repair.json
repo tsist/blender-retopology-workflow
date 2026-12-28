@@ -1,0 +1,23 @@
+{
+  "actions": [
+    {
+      "action": "start",
+      "object": "Sleeve"
+    },
+    {
+      "action": "mark",
+      "kind": "bad",
+      "ids": [
+        0,
+        1
+      ]
+    },
+    {
+      "action": "select",
+      "kind": "bad"
+    },
+    {
+      "action": "repair"
+    }
+  ]
+}

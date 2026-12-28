@@ -1,0 +1,55 @@
+# Blender Retopology Workflow
+
+[中文](README.md) · [v1.0.0 downloads](https://github.com/tsist/blender-retopology-workflow/releases/tag/v1.0.0) · [Illustrated repair guide](skills/blender-retopology/references/atlas.md)
+
+An offline Blender workbench for rebuilding rings, protecting boundaries, repairing selected triangle pairs and fitting character meshes. The sidebar and command-line tools share the geometry code. The UI, agent skill, detailed examples and many diagnostics are in Simplified Chinese.
+
+<img src="docs/workbench.png" width="720" alt="Blender retopology panels and the 48-segment sleeve exercise">
+
+## Choose a download
+
+- **Blender extension** — Open Preferences → Add-ons → Install from Disk and select [retopology_workflow-1.0.0.zip](https://github.com/tsist/blender-retopology-workflow/releases/download/v1.0.0/retopology_workflow-1.0.0.zip) directly. Press **N** in the 3D Viewport and open **重拓扑**. Use **重拓扑工作台** for static mesh editing and **角色贴合** for fitting. Work on a copy of a trusted file.
+- **Windows x64 bundle** — Extract the [full toolkit](https://github.com/tsist/blender-retopology-workflow/releases/download/v1.0.0/blender-retopology-workflow-1.0.0-windows-x64.zip) into a writable directory. It includes sources, the skill, examples and native libraries. Use the separate extension ZIP for persistent installation.
+- **Agent skill** — Extract the [skill ZIP](https://github.com/tsist/blender-retopology-workflow/releases/download/v1.0.0/blender-retopology-skill-1.0.0.zip) to your agent's skills directory, preserving `blender-retopology/SKILL.md`. Set `RETOPO_ROOT` to the extracted toolkit root and `BLENDER_EXE` to the Blender executable in the agent environment. Optionally set `RETOPO_SKILL` to the directory containing the separately installed skill.
+
+[SHA-256 checksums](https://github.com/tsist/blender-retopology-workflow/releases/download/v1.0.0/SHA256SUMS.txt) cover all three release archives.
+
+## Try the sleeve exercise
+
+Tested on Windows x64 with Blender 5.3.0. The CLI requires build `02f0899d78e3` with its bundled Python 3.13 and NumPy 2.3.4. Run PowerShell 7 from the repository or extracted toolkit root. Adjust the executable path as needed.
+
+```powershell
+$env:BLENDER_EXE = Join-Path $env:ProgramFiles 'Blender Foundation/Blender 5.3/blender.exe'
+$env:RETOPO_ROOT = $PWD.Path
+$demo = & ./blenderctl.ps1 examples | ConvertFrom-Json
+if ($LASTEXITCODE -or !$demo.ok) { throw 'Fixture generation failed' }
+$src = $demo.data.Sleeve.path
+$info = & ./blenderctl.ps1 retopo inspect $src | ConvertFrom-Json
+if ($LASTEXITCODE -or !$info.ok) { throw 'Inspection failed' }
+$out = Join-Path $PWD ('work/trial-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $out | Out-Null
+& ./blenderctl.ps1 retopo run $src --expected-sha256 $info.data.input_sha256 --request ./skills/blender-retopology/assets/examples/ring.json --output "$out/sleeve48.blend"
+```
+
+The new file should contain an eight-ring, 384-quad candidate. The outer control diameter increases by 2 mm to 42 mm. To open the temporary sidebar session, run `& ./blenderctl.ps1 retopo open "$out/sleeve48.blend"`. A session copy is created before editing. Save your changes in that window before closing it.
+
+## Operating limits
+
+Use `discover --summary` to see four command groups and `discover --action retopo.ring` to inspect an operation. Use `retopo describe` or `retopo-person describe` for fields. The interface versions reported by individual components are independent of the release version.
+
+| Group | Scope |
+|---|---|
+| `retopo` | Inspect, start a copy, show, mark, select, generate, rebuild rings, repair, adopt manual edits or step back |
+| `retopo-person` | Inspect, fit while retaining vertex order, refit a draft or loft a section |
+| `retopo-queue` | Initialize, run, check or cancel a local queue. Resume with the same job directory and name. Exit 3 on run means unfinished items. |
+| `retopo-appearance` | Read-only material and render UV checks. Inspect both results separately. |
+
+Use local files on the same drive. Character requests and inputs require absolute paths inside the toolkit. Queue sources also stay inside the toolkit. Use fresh output names in existing directories under `work` or `runtime/audit`. Keep logs and project data private. Recreate queues after changing inputs, source code or native libraries.
+
+Static candidates generally leave the original renderable. Dense operations produce geometry-only files with rendering disabled. Character outputs may render alongside unrelated drafts. Check visibility, surface quality, material assignment, UVs and deformation before production use.
+
+## Build
+
+For the extension alone, run `python scripts/build_extension.py` with Python 3.13. For a queue containing `auto`, use the full release or build both libraries once in a clean checkout with `./scripts/build_native.ps1` using Visual Studio x64 C++ tools and the Windows SDK. All other routes work from source. See the [build and test commands](README.md#从源码构建和验证). Run `python scripts/package_release.py` from a clean Git checkout with both libraries built to create the three archives and their checksums.
+
+[GPL-3.0-or-later](LICENSE) · [Credits](NOTICE.md) · [Changelog](CHANGELOG.md)

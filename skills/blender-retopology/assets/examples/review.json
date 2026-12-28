@@ -1,0 +1,20 @@
+{
+  "actions": [
+    {
+      "action": "show",
+      "which": "source",
+      "display": "wire"
+    },
+    {
+      "action": "show",
+      "which": "candidate",
+      "display": "overlay"
+    },
+    {
+      "action": "back"
+    },
+    {
+      "action": "inspect"
+    }
+  ]
+}

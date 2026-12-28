@@ -1,0 +1,13 @@
+{
+  "actions": [
+    {
+      "action": "start",
+      "object": "Sleeve"
+    },
+    {
+      "action": "ring",
+      "segments": 48,
+      "diameter_mm": 2
+    }
+  ]
+}

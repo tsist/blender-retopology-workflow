@@ -1,0 +1,11 @@
+schema_version = "1.0.0"
+id = "retopology_workflow"
+version = "1.0.0"
+name = "Retopology Workflow · 重拓扑"
+tagline = "Edit cages, rebuild rings and fit character meshes offline"
+maintainer = "tsist"
+website = "https://github.com/tsist/blender-retopology-workflow"
+type = "add-on"
+tags = ["Mesh", "Modeling"]
+blender_version_min = "5.3.0"
+license = ["SPDX:GPL-3.0-or-later"]

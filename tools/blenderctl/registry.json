@@ -1,0 +1,295 @@
+[
+  {
+    "id": "retopo",
+    "use_when": "重拓扑与局部返修。inspect 读取状态，run 按 actions 数组改副本，open 载入独立双面板。",
+    "editions": [
+      "0.4.0-dev"
+    ],
+    "additional_actions": [
+      {
+        "version": "0.4.0-dev",
+        "action_id": "retopo.start",
+        "label": "重拓扑 · 从当前网格的独立副本开始。支持静态网格和单个表面细分修改器的控制笼。",
+        "cli_command": "retopo run",
+        "cli_parameter": "FILE --expected-sha256 SHA --request JSON --output NEW.blend",
+        "fields": [
+          "object"
+        ],
+        "request_fields": {
+          "actions": [
+            {
+              "action": "start"
+            }
+          ]
+        }
+      },
+      {
+        "version": "0.4.0-dev",
+        "action_id": "retopo.show",
+        "label": "重拓扑 · 切换 source / candidate 和 solid / overlay / wire。",
+        "cli_command": "retopo run",
+        "cli_parameter": "FILE --expected-sha256 SHA --request JSON --output NEW.blend",
+        "fields": [
+          "which",
+          "display"
+        ],
+        "request_fields": {
+          "actions": [
+            {
+              "action": "show"
+            }
+          ]
+        }
+      },
+      {
+        "version": "0.4.0-dev",
+        "action_id": "retopo.mark",
+        "label": "重拓扑 · 保护和坏区用面号，主线、锁边、加密用边号。add/remove/replace/clear。",
+        "cli_command": "retopo run",
+        "cli_parameter": "FILE --expected-sha256 SHA --request JSON --output NEW.blend",
+        "fields": [
+          "kind",
+          "mode",
+          "ids"
+        ],
+        "request_fields": {
+          "actions": [
+            {
+              "action": "mark"
+            }
+          ]
+        }
+      },
+      {
+        "version": "0.4.0-dev",
+        "action_id": "retopo.select",
+        "label": "重拓扑 · 回选约束。后台保存选择，面板进入编辑模式。",
+        "cli_command": "retopo run",
+        "cli_parameter": "FILE --expected-sha256 SHA --request JSON --output NEW.blend",
+        "fields": [
+          "kind"
+        ],
+        "request_fields": {
+          "actions": [
+            {
+              "action": "select"
+            }
+          ]
+        }
+      },
+      {
+        "version": "0.4.0-dev",
+        "action_id": "retopo.generate",
+        "label": "重拓扑 · free 对照、zones 分区、guided 引导。创建独立几何候选。",
+        "cli_command": "retopo run",
+        "cli_parameter": "FILE --expected-sha256 SHA --request JSON --output NEW.blend",
+        "fields": [
+          "policy"
+        ],
+        "request_fields": {
+          "actions": [
+            {
+              "action": "generate"
+            }
+          ]
+        }
+      },
+      {
+        "version": "0.4.0-dev",
+        "action_id": "retopo.ring",
+        "label": "重拓扑 · 重排当前同轴件的段数并增减外径（毫米）。",
+        "cli_command": "retopo run",
+        "cli_parameter": "FILE --expected-sha256 SHA --request JSON --output NEW.blend",
+        "fields": [
+          "segments",
+          "diameter_mm"
+        ],
+        "request_fields": {
+          "actions": [
+            {
+              "action": "ring"
+            }
+          ]
+        }
+      },
+      {
+        "version": "0.4.0-dev",
+        "action_id": "retopo.repair",
+        "label": "重拓扑 · 仅重做已选坏区，合并可配对三角面。保留未处理标记。",
+        "cli_command": "retopo run",
+        "cli_parameter": "FILE --expected-sha256 SHA --request JSON --output NEW.blend",
+        "request_fields": {
+          "actions": [
+            {
+              "action": "repair"
+            }
+          ]
+        }
+      },
+      {
+        "version": "0.4.0-dev",
+        "action_id": "retopo.adopt",
+        "label": "重拓扑 · 接收手调版本。点序或连接变化时清空索引约束。",
+        "cli_command": "retopo run",
+        "cli_parameter": "FILE --expected-sha256 SHA --request JSON --output NEW.blend",
+        "request_fields": {
+          "actions": [
+            {
+              "action": "adopt"
+            }
+          ]
+        }
+      },
+      {
+        "version": "0.4.0-dev",
+        "action_id": "retopo.back",
+        "label": "重拓扑 · 恢复前一操作，保留较新候选。",
+        "cli_command": "retopo run",
+        "cli_parameter": "FILE --expected-sha256 SHA --request JSON --output NEW.blend",
+        "request_fields": {
+          "actions": [
+            {
+              "action": "back"
+            }
+          ]
+        }
+      },
+      {
+        "version": "0.4.0-dev",
+        "action_id": "retopo.inspect",
+        "label": "重拓扑 · 复核图层、来源、手改状态和约束，不修改场景。",
+        "cli_command": "retopo inspect",
+        "cli_parameter": "FILE"
+      }
+    ]
+  },
+  {
+    "id": "retopo-queue",
+    "use_when": "离线分件重拓扑。用同一 --jobs-dir 和队名恢复。run 退出 3 表示尚有未完成件。",
+    "editions": [
+      "0.5.1-dev"
+    ],
+    "additional_actions": [
+      {
+        "version": "0.5.1-dev",
+        "action_id": "retopo-queue.init",
+        "label": "重拓扑 · 从 JSON 清单新建离线队列",
+        "cli_command": "retopo-queue init",
+        "cli_parameter": "MANIFEST --queue NAME"
+      },
+      {
+        "version": "0.5.1-dev",
+        "action_id": "retopo-queue.run",
+        "label": "重拓扑 · 按件运行或恢复，跳过已完成件",
+        "cli_command": "retopo-queue run",
+        "cli_parameter": "NAME [--retry]"
+      },
+      {
+        "version": "0.5.1-dev",
+        "action_id": "retopo-queue.status",
+        "label": "重拓扑 · 查询运行进度与成品冲突",
+        "cli_command": "retopo-queue status",
+        "cli_parameter": "NAME"
+      },
+      {
+        "version": "0.5.1-dev",
+        "action_id": "retopo-queue.cancel",
+        "label": "重拓扑 · 请求取消当前运行",
+        "cli_command": "retopo-queue cancel",
+        "cli_parameter": "NAME"
+      }
+    ]
+  },
+  {
+    "id": "retopo-appearance",
+    "use_when": "按对象检查材质与渲染 UV。分别核对 data.material.ok 和 data.uv.ok，不做迁移或烘焙。",
+    "editions": [
+      "0.6.0-dev"
+    ],
+    "additional_actions": [
+      {
+        "version": "0.6.0-dev",
+        "action_id": "retopo-appearance.inspect",
+        "label": "重拓扑 · 预检网格材质通道、贴图和渲染 UV",
+        "cli_command": "retopo-appearance inspect",
+        "cli_parameter": "FILE SHA256 MESH"
+      }
+    ]
+  },
+  {
+    "id": "retopo-person",
+    "use_when": "角色保序贴合、草稿返修与截面建环。run 请求为单个动作，使用项目内绝对路径。",
+    "editions": [
+      "0.12.2-dev"
+    ],
+    "additional_actions": [
+      {
+        "version": "0.12.2-dev",
+        "action_id": "retopo-person.inspect",
+        "label": "重拓扑 · 查询网格、点序和可见性",
+        "cli_command": "retopo-person inspect",
+        "cli_parameter": "FILE [MESH]"
+      },
+      {
+        "version": "0.12.2-dev",
+        "action_id": "retopo-person.fit",
+        "label": "重拓扑 · 母模保序贴合，按槽位和保护区对应",
+        "cli_command": "retopo-person run",
+        "cli_parameter": "FILE --expected-sha256 SHA --request JSON --output NEW.blend",
+        "fields": [
+          "target",
+          "max_distance",
+          "object",
+          "material_map",
+          "fixed",
+          "editable",
+          "follow",
+          "iterations",
+          "smooth",
+          "symmetry",
+          "align_height",
+          "landmarks",
+          "normal_cos"
+        ],
+        "request_fields": {
+          "action": "fit"
+        }
+      },
+      {
+        "version": "0.12.2-dev",
+        "action_id": "retopo-person.refit",
+        "label": "重拓扑 · 局部重贴未绑定草稿，保留固定点",
+        "cli_command": "retopo-person run",
+        "cli_parameter": "FILE --expected-sha256 SHA --request JSON --output NEW.blend",
+        "fields": [
+          "target",
+          "max_distance",
+          "object",
+          "editable",
+          "fixed",
+          "iterations"
+        ],
+        "request_fields": {
+          "action": "refit"
+        }
+      },
+      {
+        "version": "0.12.2-dev",
+        "action_id": "retopo-person.loft",
+        "label": "重拓扑 · 沿递增截面创建两端开放的四边面笼",
+        "cli_command": "retopo-person run",
+        "cli_parameter": "FILE --expected-sha256 SHA --request JSON --output NEW.blend",
+        "fields": [
+          "target",
+          "max_distance",
+          "centers",
+          "axis",
+          "spokes"
+        ],
+        "request_fields": {
+          "action": "loft"
+        }
+      }
+    ]
+  }
+]

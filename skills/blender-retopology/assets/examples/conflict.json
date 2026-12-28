@@ -1,0 +1,41 @@
+{
+  "actions": [
+    {
+      "action": "start",
+      "object": "Sleeve"
+    },
+    {
+      "action": "mark",
+      "kind": "protect",
+      "ids": [
+        256,
+        257
+      ]
+    },
+    {
+      "action": "mark",
+      "kind": "guide",
+      "ids": [
+        3
+      ]
+    },
+    {
+      "action": "mark",
+      "kind": "locked",
+      "ids": [
+        1
+      ]
+    },
+    {
+      "action": "mark",
+      "kind": "dense",
+      "ids": [
+        323
+      ]
+    },
+    {
+      "action": "generate",
+      "policy": "guided"
+    }
+  ]
+}
