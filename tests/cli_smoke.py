@@ -43,12 +43,19 @@ def probe(out):
                 [tuple(p.vertices) for p in m.polygons])
 
     source = geometry(load(SLEEVE)["Sleeve"])
-    for name, quads in (("ring", 384), ("guided", 263), ("repair", 1), ("review", 0)):
+    for name, quads in (("ring", 384), ("guided", 263), ("patch", 128), ("repair", 1), ("review", 0)):
         scene = load(out / (name + ".blend"))
         candidate = ctx.active_object
         assert candidate.visible_get() and candidate.hide_render and not scene["Sleeve"].hide_render
         assert geometry(scene["Sleeve"]) == source and candidate.data.users == 1
         assert sum(p.loop_total == 4 for p in candidate.data.polygons) == quads
+        if name == "patch":
+            points, _, faces = geometry(candidate)
+            assert points[:len(source[0])] == source[0]
+            assert len(points) == len(source[0]) + 3 * 32
+            assert {f for f in faces if len(f) == 3} == set(source[2][64:])
+            levels = sorted({round(p[2] * 1000, 4) for p in points[len(source[0]):]})
+            assert levels == [-3.25, -0.5, 2.25]
     assert geometry(candidate) == source
     candidate.data.vertices[137].co.z += .0001
     candidate.data.update()
@@ -127,7 +134,7 @@ def exercise(binary, out):
         assert result["ok"] is (not fail), result
         if fail:
             assert result["error"]["code"] == "INVALID_REQUEST" and result["error"]["message"]
-            return
+            return result["error"]["message"]
         return result["data"]
 
     def inspect(domain, path, *names):
@@ -166,7 +173,9 @@ def exercise(binary, out):
             completed.add(domain + "." + doc["action"])
         return data
 
-    assert inspect(BENCH, SLEEVE)["state"]["revision"] == 0
+    initial = inspect(BENCH, SLEEVE)["state"]
+    assert initial["revision"] == 0 and initial["mesh_count"] >= 1
+    assert any(m["name"] == "Sleeve" and m["faces"] == 512 for m in initial["meshes"])
     examples = SKILL / "assets/examples"
     requests = {k: json.loads((examples / (k + ".json")).read_text("utf-8-sig"))
                 for k in ("ring", "guided", "conflict", "repair", "review")}
@@ -183,6 +192,37 @@ def exercise(binary, out):
     run("conflict", SLEEVE, requests["conflict"], fail=True)
     run("stale_file", SLEEVE, requests["ring"], expected=STALE, fail=True)
     run("existing", SLEEVE, requests["ring"], target=out / "ring.blend", fail=True)
+
+    # The isolated preview process must never stage an editable file. Applying its
+    # exact recipe in another process must work despite temporary workbench IDs.
+    description = call(BENCH, "describe", "--action", "patch_preview")
+    assert "0.01" in description["patch"]["rim_fit"]
+    assert "rim_fit" in call(BENCH, "describe", "--action", "patch_apply")["actions"][0]["description"]
+    doc = description["template"]
+    req = out / "preview.json"
+    req.write_text(json.dumps(doc), encoding="utf-8")
+    before = digest(SLEEVE)
+    files = set(out.rglob("*.blend"))
+    preview_args = (BENCH, "preview", SLEEVE, "--request", req, "--expected-sha256")
+    call(*preview_args, STALE, fail=True)
+    over = dict(doc["actions"][-1], mode="rim_fit", max_error_mm=.010001)
+    req.write_text(json.dumps({"actions": [doc["actions"][0], over]}), encoding="utf-8")
+    assert "0.01 mm" in call(*preview_args, before, fail=True)
+    req.write_text(json.dumps(doc), encoding="utf-8")
+    result = call(*preview_args, before)
+    assert not result["persisted"] and "output" not in result
+    preview = result["preview"]
+    assert abs(sum(x*x for x in preview["suggested_view"]) - 1) < 1.e-5
+    assert preview == result["events"][-1]["result"] == call(*preview_args, before)["preview"]
+    assert digest(SLEEVE) == before and set(out.rglob("*.blend")) == files
+    completed.add("retopo.patch_preview")
+    run("preview_not_run", SLEEVE, doc, fail=True)
+    start, step = doc["actions"]
+    apply = dict(step, action="patch_apply", token=preview["token"], choice=preview["options"][0]["id"])
+    run("changed_recipe", SLEEVE, {"actions": [start, dict(apply, size_mm=1.25)]}, fail=True)
+    run("stale_patch", SLEEVE, {"actions": [start, dict(apply, token=STALE)]}, fail=True)
+    patch = run("patch", SLEEVE, {"actions": [start, apply]})["state"]
+    assert patch["faces"] == 512 - 64 + 4 * 32
 
     inventory = inspect(PERSON, CALIBRATION)
     assert {m["name"] for m in inventory["meshes"]} == {"Surface", "Draft", "Character"}
@@ -226,6 +266,7 @@ def exercise(binary, out):
     call(APPEARANCE, "inspect", CALIBRATION, STALE, "Character", fail=True)
     rejected.append("stale_appearance")
     expected = {BENCH + "." + op for op in "start show select mark ring generate back repair adopt inspect".split()}
+    expected.update({"retopo.patch_preview", "retopo.patch_apply"})
     expected.update(PERSON + "." + op for op in ("inspect", "fit", "refit", "loft"))
     assert completed == expected | {APPEARANCE + ".inspect"}
     return dict(actions=sorted(completed), rejected=rejected, direct_mesh_checks=True)

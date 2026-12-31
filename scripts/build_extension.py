@@ -18,6 +18,8 @@ FILES = (
     "02/candidates/__init__.py", "02/quality/__init__.py", "03/lathe/__init__.py",
     "04/rt_workbench/contract.py", "04/rt_workbench/core.py",
     "04/rt_workbench/geometry.py", "04/rt_workbench/panel.py",
+    "04/rt_workbench/repatch.py", "04/rt_workbench/transitions.py", "04/rt_workbench/charts.py",
+    "04/rt_workbench/fidelity.py", "04/rt_workbench/surface_fit.py",
     "appearance_guard.py", "person_panel.py", "wrap_surface.py", "reflow.py",
 )
 
@@ -42,7 +44,7 @@ def package_source(source):
         code = code.replace("from pathlib import Path\nfrom types import ModuleType\n",
                             "from . import wrap_surface as _wrap, reflow as _reflow\n")
         code = code.replace("from appearance_guard import ", "from .appearance_guard import ")
-    if source.endswith("/geometry.py") or source.startswith("02/candidates/"):
+    if source.endswith(("/geometry.py", "/repatch.py")) or source.startswith("02/candidates/"):
         code = re.sub(r"(?m)^from (retopology|quality|lathe|candidates)\b", r"from ..\1", code)
     if "sys.path" in code or "exec(compile(" in code:
         raise ValueError(f"Unexpected process-level import setup in {source}")

@@ -1,4 +1,4 @@
 interface:
   display_name: "Blender 重拓扑"
-  short_description: "重建可改型硬表面，保序贴合或重铺角色主环，接续手改并局部返修"
-  default_prompt: "请用 $blender-retopology 读取模型与约束，选择可改型硬表面、角色保序贴合或全新布线，验证返修、外观和适用动作。"
+  short_description: "选用局部重铺或机械件母版方案，核验壁厚配合、改型同步、游戏减面与 LOD"
+  default_prompt: "请用 $blender-retopology 按用途选版本和路线。区分局部修补、整件实减、角色保序与游戏分档，逐项验收保形、编辑、功能尺寸和实际导出。失败时保留原件并切换可验证的替代方案。"

@@ -3,7 +3,7 @@ import json,uuid
 import bpy,bmesh
 from .contract import VERSION,check,validate
 from .geometry import (packed,sha,blank,topology,signature,ensure_static,
-                       clone,dispose,generate,repair,ring)
+                       clone,dispose,generate,repair,ring,fitted)
 KEY='rt04_workbench'
 FACE={'protect','bad'}
 
@@ -53,7 +53,15 @@ def inspect(ctx):
     out.update(source_changed=not src_ok,stale=(not src_ok or live!=state['current']['stamp']),geometry=live,
                version=VERSION,token=sha(state),faces=len(b.data.polygons),vertices=len(b.data.vertices),
                edges=len(b.data.edges),marks=state['current']['marks'],last=state.get('last',{}))
-    out['message']='检测到手改，旧操作已停用' if out['stale'] else '已核对工作版本'
+    current=state['current']
+    if 'fit_result' in current and b.visible_get() and b.mode=='OBJECT' and not out['stale']:
+        from .surface_fit import result_digest
+        try:
+            out['stale']=result_digest(ctx,b)!=current['fit_result']
+        except ValueError as exc:
+            out.update(stale=True,message=str(exc))
+            return out
+    out['message']='检测到手改或求值变化，旧操作已停用' if out['stale'] else '已核对工作版本'
     return out
 
 def snapshot(obj,marks,segments=0):
@@ -151,6 +159,7 @@ def dispatch(ctx,request):
         src=ctx.view_layer.objects.get(request['object'])
         ensure_static(ctx,src)
         check(src.visible_get() and not src.hide_select,'请先显示并允许选择原件')
+        check(not fitted(src),'已保形物体请用原工作台继续，重新布线请从未绑定的控制笼开始')
         orig=signature(src)
         obj=clone(ctx,src,'RT Work')
         try:
@@ -175,6 +184,10 @@ def dispatch(ctx,request):
     check(signature(src)==s['original'],'原件已改变，请核对后重新开始')
     actual=signature(obj)
     if act!='adopt':check(actual==cur['stamp'],'候选已手改，禁止重放旧操作。请先接收手改')
+    if act=='patch_preview':
+        from .repatch import preview
+        result=preview(ctx,obj,marks,request)
+        return dict(status(ctx),message=result['summary'],result=result)
     if act=='select':
         if ctx.mode=='OBJECT':ctx.view_layer.objects.active=obj
         reselect(ctx,obj,request['kind'],marks[request['kind']])
@@ -205,6 +218,11 @@ def dispatch(ctx,request):
         if act=='adopt':
             check(actual!=cur['stamp'],'未检测到手改')
             same=topology(obj.data)==cur['topology']
+            if 'fit_stamp' in cur or fitted(obj):
+                from .surface_fit import fingerprint,result_digest
+                check(same and fitted(obj) and cur.get('fit_stamp')==fingerprint(obj),
+                      '二级保形只接收固定连接的移点手改，请撤销拓扑或绑定改动')
+                previous['fit_result']=result_digest(ctx,obj)
             previous.update(stamp=actual,topology=topology(obj.data))
             if not same:previous.update(marks=blank(),segments=0)
             # Older marker snapshots refer to the pre-edit mesh under the
@@ -214,11 +232,19 @@ def dispatch(ctx,request):
             new_marks=previous['marks']
             result=dict(segments=previous['segments'],reset=not same,
                         summary='已接收手调，保留选区' if same else '连接已变，已清空旧编号约束')
+        elif act=='patch_apply':
+            from .repatch import apply
+            new,new_marks,result=apply(ctx,obj,marks,request)
         else:
             new,new_marks,result={'generate':generate,'repair':repair,'ring':ring}[act](ctx,obj,marks,request)
         try:
             check(signature(obj)==actual,'计算期间网格发生变化')
             s['current']=snapshot(new,new_marks,result.get('segments',0))
+            if fitted(new):
+                from .surface_fit import fingerprint,result_digest
+                new.hide_set(False)
+                s['current']['fit_stamp']=fingerprint(new)
+                s['current']['fit_result']=result_digest(ctx,new)
             visible(ctx,s,'candidate',s['display'])
             obj.hide_set(True)
             message=result['summary']

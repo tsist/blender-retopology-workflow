@@ -6,7 +6,15 @@ An offline Blender workbench for rebuilding rings, protecting boundaries, repair
 
 <img src="docs/workbench.png" width="720" alt="Blender retopology panels and the 48-segment sleeve exercise">
 
+## Local patches in 1.3.0 (unreleased)
+
+Run the current source to use the [patch workflow](skills/blender-retopology/references/patch.md). Agents can inspect mesh names, preview alternative row counts or pole placements on closed wall bands and planar transitions, then apply one verified choice to a fresh file. The edit-mode face menu also supports patch preview. Downloads below are for 1.0.0.
+
+Use `rim_fit` for editable circular shoulders that must retain the previous level-2 surface. A live subdivision modifier drives a detail mesh via triangle coordinates. Apply verifies matching tessellation and a bidirectional distance bound. Move existing points freely and recheck edited dimensions. Return to the previous cage before changing connectivity. `rim` rebuilds just the cage and `faceted` handles twisted bands. All three cap control mesh drift at 0.01 mm. See [verification and examples](skills/blender-retopology/references/contours.md).
+
 ## Choose a download
+
+For the current [agent skill](skills/blender-retopology/SKILL.md) and the [experimental V7/V7R workflows](#experimental-mechanical-meshes-and-game-lods), use a complete checkout of this source tree. The downloads below are for v1.0.0.
 
 - **Blender extension** — Open Preferences → Add-ons → Install from Disk and select [retopology_workflow-1.0.0.zip](https://github.com/tsist/blender-retopology-workflow/releases/download/v1.0.0/retopology_workflow-1.0.0.zip) directly. Press **N** in the 3D Viewport and open **重拓扑**. Use **重拓扑工作台** for static mesh editing and **角色贴合** for fitting. Work on a copy of a trusted file.
 - **Windows x64 bundle** — Extract the [full toolkit](https://github.com/tsist/blender-retopology-workflow/releases/download/v1.0.0/blender-retopology-workflow-1.0.0-windows-x64.zip) into a writable directory. It includes sources, the skill, examples and native libraries. Use the separate extension ZIP for persistent installation.
@@ -39,7 +47,7 @@ Use `discover --summary` to see four command groups and `discover --action retop
 
 | Group | Scope |
 |---|---|
-| `retopo` | Inspect, start a copy, show, mark, select, generate, rebuild rings, repair, adopt manual edits or step back |
+| `retopo` | Inspect, start a copy, show, mark, select, generate, rebuild rings, repair, preview and apply patches, adopt manual edits or step back |
 | `retopo-person` | Inspect, fit while retaining vertex order, refit a draft or loft a section |
 | `retopo-queue` | Initialize, run, check or cancel a local queue. Resume with the same job directory and name. Exit 3 on run means unfinished items. |
 | `retopo-appearance` | Read-only material and render UV checks. Inspect both results separately. |
@@ -47,6 +55,14 @@ Use `discover --summary` to see four command groups and `discover --action retop
 Use local files on the same drive. Character requests and inputs require absolute paths inside the toolkit. Queue sources also stay inside the toolkit. Use fresh output names in existing directories under `work` or `runtime/audit`. Keep logs and project data private. Recreate queues after changing inputs, source code or native libraries.
 
 Static candidates generally leave the original renderable. Dense operations produce geometry-only files with rendering disabled. Character outputs may render alongside unrelated drafts. Check visibility, surface quality, material assignment, UVs and deformation before production use.
+
+## Experimental mechanical meshes and game LODs
+
+The **full source tree** includes separate [V7](tools/blenderctl/retopo_v7.ps1) and [V7R](tools/blenderctl/retopo_v7r.ps1) entry points. The sidebar extension and v1.0.0 downloads omit them. Set §BLENDER_EXE§ to the supported build and run either script with §-CheckHost§ from PowerShell 7. The [Chinese guide](skills/blender-retopology/references/game-lod.md) describes the input contract, editing workflow, inspection criteria, Tripo comparison and fallback options. See the [procedural box smoke test](tests/game_lod_smoke.py) for an executable example.
+
+V7 generated all 28 regression models. None passed every production check, including the cost of all three levels, editable geometry and fit. The three new holdouts also failed full acceptance. V7R targets uniform radial edits. On one benchmark, motion passed in 96 of 96 exports, while dense wall checks passed in only 75. Four additional controls were checked. V7R has no independent holdout result.
+
+Work on copies of closed binary STL or supported triangle PLY inputs. Check functional dimensions against the changed design after each edit. A successful reopen only confirms that processing completed. Keep the exact source distribution that created the project. The two versions reject each other's files.
 
 ## Build
 

@@ -24,7 +24,7 @@ def read_field(attr,domain,kind):
     require(attr is not None and attr.domain==domain and attr.data_type==kind,"bad attribute schema")
     return tuple(v.value for v in attr.data)
 
-def mesh_digest(ob,fields=()):
+def mesh_digest(ob,fields=(),*,ignore_positions=False):
     require(ob and ob.type=="MESH" and ob.mode=="OBJECT","requires an object-mode mesh")
     m=ob.data
     h=sha256()
@@ -39,7 +39,10 @@ def mesh_digest(ob,fields=()):
     meta((SCHEMA,tuple(fields),ob.name,m.name,[list(row) for row in ob.matrix_world],
           [s.material.name if s.material else None for s in ob.material_slots],
           [g.name for g in ob.vertex_groups],[(mod.name,mod.type) for mod in ob.modifiers]))
-    values(m.vertices,"co","f",3)
+    if ignore_positions:
+        meta(("fixed_topology",len(m.vertices)))
+    else:
+        values(m.vertices,"co","f",3)
     values(m.edges,"vertices","i",2)
     values(m.loops,"vertex_index","i")
     values(m.loops,"edge_index","i")

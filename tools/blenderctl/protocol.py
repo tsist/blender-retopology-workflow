@@ -1,7 +1,7 @@
 """JSON response and failure codes for the standalone tools."""
 from pathlib import Path
 
-VERSION = "1.0.0"
+VERSION = "1.3.0"
 SCHEMA = "1.0"
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_JOBS = ROOT / "runtime/blenderctl/jobs"

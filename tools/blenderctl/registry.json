@@ -1,7 +1,7 @@
 [
   {
     "id": "retopo",
-    "use_when": "重拓扑与局部返修。inspect 读取状态，run 按 actions 数组改副本，open 载入独立双面板。",
+    "use_when": "重拓扑与局部返修。inspect 读取状态，preview 比较选区重铺方案，run 按 actions 数组改副本，open 载入独立双面板。",
     "editions": [
       "0.4.0-dev"
     ],
@@ -122,6 +122,70 @@
           "actions": [
             {
               "action": "repair"
+            }
+          ]
+        }
+      },
+      {
+        "version": "0.4.0-dev",
+        "action_id": "retopo.patch_preview",
+        "label": "重拓扑 · 只读预览选区重铺。按尺寸与极点避让比稿。rim 修倒角平环，rim_fit 预览相同控制笼并在应用时验收细分贴合，faceted 沿扭曲槽壁原三角划分加环。读取 data.preview.token 和 options。",
+        "cli_command": "retopo preview",
+        "cli_parameter": "FILE --expected-sha256 SHA --request JSON",
+        "fields": [
+          "faces",
+          "seed_face",
+          "angle_deg",
+          "mode",
+          "axis",
+          "sides",
+          "rows",
+          "size_mm",
+          "avoid_edges",
+          "avoid_faces",
+          "avoid_points",
+          "clearance_mm",
+          "max_error_mm",
+          "carry_crease",
+          "limit"
+        ],
+        "request_fields": {
+          "actions": [
+            {
+              "action": "patch_preview"
+            }
+          ]
+        }
+      },
+      {
+        "version": "0.4.0-dev",
+        "action_id": "retopo.patch_apply",
+        "label": "重拓扑 · 用相同选区、参数、预览 token 和 choice 应用一个候选，另存后独立重开。rim_fit 绑定二级细分和几何节点，贴合偏差超限拒绝，改拓扑须退回重做。",
+        "cli_command": "retopo run",
+        "cli_parameter": "FILE --expected-sha256 SHA --request JSON --output NEW.blend",
+        "fields": [
+          "faces",
+          "seed_face",
+          "angle_deg",
+          "mode",
+          "axis",
+          "sides",
+          "rows",
+          "size_mm",
+          "avoid_edges",
+          "avoid_faces",
+          "avoid_points",
+          "clearance_mm",
+          "max_error_mm",
+          "carry_crease",
+          "limit",
+          "token",
+          "choice"
+        ],
+        "request_fields": {
+          "actions": [
+            {
+              "action": "patch_apply"
             }
           ]
         }

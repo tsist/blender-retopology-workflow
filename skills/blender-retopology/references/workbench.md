@@ -2,6 +2,8 @@
 
 ## 确认版本
 
+**游戏母版和 LOD 另有入口。** 先看[版本选择与失败转向](game-lod.md)。`retopo_v7.ps1` 和 `retopo_v7r.ps1` 随完整源码运行，使用匹配的宿主和工程。下文的普通侧栏、`retopo open`、选区重铺、队列与版本号不能用于判定这两条路线是否可用。
+
 需要 Windows x64、PowerShell 7、Blender 5.3.0（构建 `02f0899d78e3`，含配套 Python 3.13 和 NumPy 2.3.4）和[配套仓库](https://github.com/tsist/blender-retopology-workflow)。在仓库根目录启动，或先把 `$env:RETOPO_ROOT` 设为仓库根的绝对路径。把 `$env:BLENDER_EXE` 设为 blender.exe 的绝对路径，供命令行与检查脚本共用。主入口也接受优先级更高的 `--blender`，未指定时会查找默认安装目录。技能单独安装时，可把 `$env:RETOPO_SKILL` 设为含 SKILL.md 的目录，否则使用仓库内置副本。先运行本节，再按需跳到[可复跑的小样](#可复跑的小样)、[批处理](handoff.md)或[角色贴合](character.md)。不要复用日常 Blender 窗口。
 
 ```powershell
@@ -21,12 +23,14 @@ New-Item -ItemType Directory -Path $jobs | Out-Null
 $offline = @('-b','--factory-startup','--offline-mode','--disable-autoexec','-t','4','--python-exit-code','1')
 $env:TEMP = $env:TMP = (Resolve-Path -LiteralPath $out).Path
 & $ctl discover --product retopo --actions
+& $ctl discover --action retopo.patch_preview
+& $ctl --jobs-dir $jobs retopo preview --help
 & $ctl discover --action retopo.repair
 & $ctl --jobs-dir $jobs retopo describe
 & $ctl --jobs-dir $jobs retopo run --help
 ```
 
-本手册对应 1.0.0。遇版本或参数变化重读实际帮助。离线命令同步执行。后台 `inspect` 及工作台、角色的 `run` 可在产品名前加 `--timeout`，每个 Blender 进程单独按秒计时。写入只用仓库 work 或 runtime/audit 下的新副本。输出先看退出码及 `ok`，再读 `data`。
+本手册对应 1.3.0。遇版本或参数变化重读实际帮助。离线命令同步执行。后台 `inspect`、`preview` 及工作台、角色的 `run` 可在产品名前加 `--timeout`，每个 Blender 进程单独按秒计时。写入只用仓库 work 或 runtime/audit 下的新副本。输出先看退出码及 `ok`，再读 `data`。
 
 首次练习时在仓库根运行以下命令，在本机创建 `Sleeve.blend` 与 `Calibration.blend`。已有文件不会被覆盖。自有工程无需这一步。后面的套筒、角色和队列示例均依赖这两个练习件。
 
@@ -48,7 +52,7 @@ $s | ConvertTo-Json -Depth 10
 
 | 读到的状态 | 处置 |
 |---|---|
-| revision 为 0，提示未开始 | 还没有工作台记录。先从工程确认物体的精确名字、变换、材质、修改器和共用关系。此时尚未检查布线好坏。 |
+| revision 为 0，提示未开始 | 从 `meshes` 读网格名、面数、共用和修改器信息，核对总数 `mesh_count` 和单位 `metres_per_unit`，再查世界变换和材质。此时尚未检查布线好坏。 |
 | source_changed 为真，原件、场景或图层不符 | 找回匹配的源与手调副本，停止对旧编号的操作。不要直接 adopt。 |
 | stale 为真且来源无变化 | 比对真实手调，确定要接收谁的改动。单独提交 adopt，重新读回。只动点位保留标记，点序或连接变更会清空标记和段数，按实物重新定位。接收成为新的退回基线。 |
 | visible 是 source 或活动对象不对 | 先用 show 切回 candidate，确认 view 中候选实际可见且活动。必要时在独立窗口恢复。 |
@@ -93,6 +97,8 @@ $after.data.state.last
 | generate | policy 选 guided、zones、free。普通生成只接受静态无修改器网格。已有坏区先返修。生成的是几何草稿，原有外观数据留在上版。 |
 | ring | segments 为整数目标段数，diameter_mm 是外径增量，单位毫米。规则独立件可带一个表面细分，见[选路](layout.md)。 |
 | repair | 仅合并可安全配对的已标三角，要求无修改器、最多 25 万面。不能用来填洞、消除自交或改任意极点。 |
+| patch_preview | 走 `retopo preview`，可先建档、标记。只读比较，见[参数与实跑](patch.md)。 |
+| patch_apply | 走 `retopo run`。保留预览参数，加入 `token` 和整数 `choice`。重新核对范围并接收新候选。 |
 | adopt | 确认过的手调成为新基线。原件变化、候选被替换或新共用网格先另行保护与核对。 |
 | back | 退回上一步。历史最多 24 步，不能跨过接收手调的基线。 |
 | inspect | 读状态。单独检查优先直接用 retopo inspect。 |

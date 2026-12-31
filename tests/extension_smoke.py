@@ -26,7 +26,8 @@ def inside_blender(fixtures):
     assert Path(bpy.utils.user_resource("EXTENSIONS")).resolve() == expected
     assert expected.parent == Path.cwd().resolve()
     addon = "bl_ext.user_default." + PACKAGE
-    names = ("quality", "candidates", "retopology", "lathe", "appearance_guard", "wrap_surface", "reflow")
+    names = ("quality", "candidates", "retopology", "lathe", "appearance_guard", "wrap_surface", "reflow",
+             "repatch", "transitions", "charts", "fidelity", "surface_fit")
     existing = {name: sys.modules.get(name) for name in names}
     paths = sys.path[:]
     for _ in range(2):
@@ -66,6 +67,98 @@ def inside_blender(fixtures):
     ring("generate", policy="guided")
     assert source == points(original) and len(ctx.active_object.data.polygons) == 256
 
+    # First 64 triangles of the synthetic sleeve span the outer wall. Keep
+    # the other 448 triangles untouched. Exercise both entry paths for UI.
+    import bmesh
+    load("Sleeve")
+    original = ctx.scene.objects["Sleeve"]
+    ring("start", object=original.name)
+    trial = ctx.active_object
+    ui = ctx.scene.rt04_ui
+    ui.density, ui.rows = "rows", 3
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_mode(type="FACE")
+    bpy.ops.mesh.select_all(action="DESELECT")
+    bm = bmesh.from_edit_mesh(trial.data)
+    bm.faces.ensure_lookup_table()
+    for idx in range(64):
+        bm.faces[idx].select_set(True)
+    bmesh.update_edit_mesh(trial.data, loop_triangles=False, destructive=False)
+    count = len(bpy.data.meshes)
+    ring("patch_preview")
+    assert ctx.mode == "EDIT_MESH" and len(bpy.data.meshes) == count
+    assert {f.index for f in bmesh.from_edit_mesh(trial.data).faces if f.select} == set(range(64))
+    ui.rows = 4
+    assert bpy.ops.rt04.action(action="patch_apply") == {"CANCELLED"}
+    assert ctx.mode == "EDIT_MESH" and ctx.active_object == trial
+    ui.rows = 3
+    ring("patch_preview")
+    bm = bmesh.from_edit_mesh(trial.data)
+    bm.faces.ensure_lookup_table()
+    bm.faces[63].select_set(False)
+    bmesh.update_edit_mesh(trial.data, loop_triangles=False, destructive=False)
+    assert bpy.ops.rt04.action(action="patch_apply") == {"CANCELLED"}
+    assert ctx.mode == "EDIT_MESH" and len(bpy.data.meshes) == count
+    bm.faces[63].select_set(True)
+    bmesh.update_edit_mesh(trial.data, loop_triangles=False, destructive=False)
+    ring("patch_preview")
+    ring("patch_apply", choice=0)
+    assert ctx.mode == "OBJECT" and ctx.active_object != trial
+    assert len(ctx.active_object.data.polygons) == 448 + 96
+    assert sum(f.loop_total == 4 for f in ctx.active_object.data.polygons) == 96
+    ring("back")
+    assert ctx.active_object == trial and points(trial) == source
+    bpy.ops.object.mode_set(mode="EDIT")
+    ring("mark", kind="bad", mode="replace")
+    bpy.ops.object.mode_set(mode="OBJECT")
+    ui.density, ui.size_mm = "size_mm", 3.7
+    ring("patch_preview")
+    assert ctx.active_object == trial
+    ring("patch_apply", choice=0)
+    assert len(ctx.active_object.data.polygons) == 448 + 96
+    assert points(original) == source and paths == sys.path
+
+    import math
+    for mode in ("rim", "rim_fit", "faceted"):
+        load("Sleeve")
+        n=24
+        coords=[(r*math.cos(k*math.tau/n+turn),r*math.sin(k*math.tau/n+turn),z)
+                for r,z,turn in ((.02,0,0),(.018,.002,.04 if mode=="faceted" else 0),(.012,.002,0))
+                for k in range(n)]
+        fs=[(i+k,i+(k+1)%n,i+n+(k+1)%n,i+n+k) for i in (0,n) for k in range(n)]
+        mesh=bpy.data.meshes.new("Static rim")
+        mesh.from_pydata(coords,[],fs)
+        mesh.update()
+        item=bpy.data.objects.new("Static rim",mesh)
+        ctx.scene.collection.objects.link(item)
+        ctx.view_layer.update()
+        ring("start",object=item.name)
+        ui=ctx.scene.rt04_ui
+        ui.patch_mode=mode
+        ui.density="auto"
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_mode(type="FACE")
+        bm=bmesh.from_edit_mesh(ctx.active_object.data)
+        bpy.ops.mesh.select_all(action="DESELECT")
+        for f in bm.faces:
+            if mode in ("rim","rim_fit") or f.index<n:
+                f.select_set(True)
+        bmesh.update_edit_mesh(ctx.active_object.data,loop_triangles=False,destructive=False)
+        ring("patch_preview")
+        ui.patch_mode="auto"
+        assert bpy.ops.rt04.action(action="patch_apply")=={"CANCELLED"}
+        ui.patch_mode=mode
+        ring("patch_preview")
+        ring("patch_apply",choice=0)
+        assert len(ctx.active_object.data.polygons)==n*(7 if mode!="faceted" else 12)
+        if mode=="rim_fit":
+            result=ctx.active_object
+            assert [m.type for m in result.modifiers]==["SUBSURF","NODES"]
+            actual=result.evaluated_get(ctx.evaluated_depsgraph_get())
+            assert len(actual.data.polygons)==4*len(item.data.loops)
+        ring("back")
+        assert len(ctx.active_object.data.polygons)==n*2
+
     load("Calibration")
     base, target = (ctx.scene.objects[name] for name in ("Character", "Surface"))
     settings = ctx.scene.rt_person
@@ -101,7 +194,8 @@ def inside_blender(fixtures):
     addon_utils.disable(addon, default_set=False)
     assert existing == {name: sys.modules.get(name) for name in names}
     print("EXTENSION_OK " + json.dumps(dict(blender=bpy.app.version_string, build=bpy.app.build_hash.decode(),
-          panels=2, repeated_enable=True, ring_quads=384, guided_quads=256, locked=len(locks),
+          panels=2, repeated_enable=True, rim_and_facets=True, ring_quads=384, guided_quads=256, patch_quads=96,
+          stale_patch_rejected=True, selection_change_rejected=True, patch_undo=True, locked=len(locks),
           moved=len(changed), reverted=True, imports_isolated=True)))
 
 

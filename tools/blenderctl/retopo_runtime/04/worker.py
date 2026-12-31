@@ -10,6 +10,35 @@ from rt_workbench.geometry import signature
 from rt_workbench.contract import check
 args=sys.argv[sys.argv.index('--')+1:]
 request,destination=map(Path,args)
+
+def inventory(ctx):
+    """Give the file agent a bounded list before a workbench exists."""
+    meshes = [o for o in ctx.view_layer.objects if o.type == 'MESH']
+    meshes.sort(key=lambda o:(o != ctx.active_object, o.name))
+    return dict(mesh_count=len(meshes),metres_per_unit=ctx.scene.unit_settings.scale_length,
+                meshes=[dict(name=o.name,faces=len(o.data.polygons),vertices=len(o.data.vertices),
+                             users=o.data.users,visible=o.visible_get(),modifiers=[m.type for m in o.modifiers][:12],
+                             shape_keys=bool(o.data.shape_keys),uv_layers=len(o.data.uv_layers))
+                        for o in meshes[:64]])
+
+def suggest_view(obj, indices):
+    """An outward view of the patch in world space. Closed bands cancel out."""
+    from mathutils import Vector
+    matrix = obj.matrix_world.to_3x3()
+    normal_matrix = matrix.inverted_safe().transposed()
+    faces = obj.data.polygons
+    vec = Vector((0., 0., 0.))
+    total = 0.
+    for i in indices:
+        direction = normal_matrix @ faces[i].normal * faces[i].area
+        vec += direction
+        total += direction.length
+    if vec.length <= total * .1:
+        vec = normal_matrix @ faces[indices[0]].normal
+    if matrix.determinant() < 0:
+        vec.negate()
+    return list(vec.normalized()) if vec.length > 0 else [0., -1., .2]
+
 def main():
     check(bpy.app.background and not bpy.app.online_access and bpy.app.version==(5,3,0),'需要离线 Blender 5.3.0')
     ctx=bpy.context
@@ -21,6 +50,11 @@ def main():
         try:events.append(execute(ctx,op))
         except Exception as e:raise ValueError(f"操作 {i+1} / {op.get('action')}，{e}") from e
     report=inspect(ctx)
+    if report['revision'] == 0:
+        report.update(inventory(ctx))
+    if events and doc['actions'][-1]['action']=='patch_preview':
+        result=events[-1]['result']
+        result['suggested_view']=suggest_view(ctx.view_layer.objects[report['candidate']],result['selected_faces'])
     if 'stage' in doc:
         check(not report.get('stale'),'请接收手改后另存')
         if 'view' in report:

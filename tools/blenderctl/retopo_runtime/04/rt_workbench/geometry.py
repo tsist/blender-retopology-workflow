@@ -33,13 +33,18 @@ def topology(mesh):
         for q in items:h.update(str(tuple(q.vertices)).encode())
     return h.hexdigest()
 
+def fitted(obj):
+    return (len(obj.modifiers)==2 and obj.modifiers[0].type=='SUBSURF'
+            and obj.modifiers[1].type=='NODES' and obj.modifiers[1].node_group is not None
+            and 'rt04_l2_fit' in obj.modifiers[1].node_group)
+
 def ensure_static(ctx,obj):
     check(obj is not None and obj.type=='MESH' and len(obj.data.polygons)>0,'请指定有面的网格')
     check(ctx.view_layer.objects.get(obj.name)==obj and len(obj.users_scene)==1 and
           not obj.library and not obj.data.library and not obj.override_library,'请使用本场景且当前图层可用的本地网格')
     check(not (obj.parent or obj.constraints or obj.animation_data or obj.data.animation_data or obj.data.shape_keys),
           '请先准备不带动画、父级、约束和形态键的静态网格')
-    check(not obj.modifiers or (len(obj.modifiers)==1 and obj.modifiers[0].type=='SUBSURF'),
+    check(not obj.modifiers or (len(obj.modifiers)==1 and obj.modifiers[0].type=='SUBSURF') or fitted(obj),
           '请使用静态网格或仅有表面细分的控制笼')
     check(obj.matrix_world.to_3x3().determinant()>1e-12,'请先核对正向变换')
     check(not obj.hide_viewport,'请先解除物体视口禁用')
@@ -51,11 +56,20 @@ def signature(obj):
     if obj.mode=='EDIT':obj.update_from_editmode()
     params=[(m.levels,m.render_levels,m.subdivision_type,m.show_viewport,m.show_render,m.use_creases,
              m.boundary_smooth,m.uv_smooth,m.quality) for m in obj.modifiers if m.type=='SUBSURF']
+    if fitted(obj):
+        from .surface_fit import fingerprint
+        params.append(fingerprint(Snapshot() if obj.mode=='EDIT' else obj))
     return sha([mesh_digest(Snapshot() if obj.mode=='EDIT' else obj),params])
 
 def dispose(obj):
     mesh=obj.data
+    group=obj.modifiers[1].node_group if fitted(obj) else None
     bpy.data.objects.remove(obj,do_unlink=True)
+    if group and not group.users:
+        tables=[n.inputs['Object'].default_value for n in group.nodes if n.type=='OBJECT_INFO']
+        bpy.data.node_groups.remove(group)
+        for table in tables:
+            if table and not table.users and table.get('rt04_l2_data'):dispose(table)
     if not mesh.users:bpy.data.meshes.remove(mesh)
 
 def clone(ctx,src,label):
@@ -184,6 +198,7 @@ def repair(ctx,item,marks,req):
     finally:bm.free()
 
 def ring(ctx,item,marks,req):
+    check(not fitted(item),'二级保形需要原连接，请先退回未绑定的控制笼')
     check(not any(marks.values()),'整环换段涉及全部面带，不能跳过局部约束。请将约束移至独立区域或清除后再试')
     m=item.data
     scale=item.matrix_world.to_scale()

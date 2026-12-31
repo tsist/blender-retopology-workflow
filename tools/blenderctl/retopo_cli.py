@@ -23,10 +23,12 @@ BENCH_FILES = (
     "02/candidates/__init__.py", "02/quality/__init__.py", "03/lathe/__init__.py",
     "04/rt_workbench/__init__.py", "04/rt_workbench/contract.py",
     "04/rt_workbench/core.py", "04/rt_workbench/geometry.py", "04/worker.py",
+    "04/rt_workbench/repatch.py", "04/rt_workbench/transitions.py", "04/rt_workbench/charts.py",
+    "04/rt_workbench/fidelity.py", "04/rt_workbench/surface_fit.py",
 )
 PERSON_FILES = ("worker.py", "appearance_guard.py", "wrap_surface.py", "reflow.py")
 FLAGS = ("--factory-startup", "--offline-mode", "--disable-autoexec")
-ADAPTER = "1.0.0"
+ADAPTER = "1.3.0"
 BLENDER_SHA256 = "6670c69fbb562c0fd1fae1e35f5413a90781cdf7d44af151ee4c9c3b82a38174"
 
 
@@ -89,7 +91,7 @@ def unique(pairs):
     return mapping
 
 
-def read_request(path, domain):
+def read_request(path, domain, *, preview=False):
     require(path.is_file() and path.stat().st_size <= (8_000_000 if domain == WORKBENCH else 8 * 1024**2),
             "请求文件无效或过大")
     if domain == PERSON:
@@ -108,6 +110,13 @@ def read_request(path, domain):
         for step in steps:
             op = contract.validate(step)
             require(op != "mark" or step.get("mode") == "clear" or step.get("ids"), "后台标记需要 ids")
+        if preview:
+            require(steps[-1]["action"] == "patch_preview", "preview 的末项须为 patch_preview")
+            require(all(s["action"] == "mark" or (i == 0 and s["action"] == "start")
+                        for i, s in enumerate(steps[:-1])), "预览前只允许开头的 start 和 mark")
+        else:
+            require(all(s["action"] != "patch_preview" for s in steps),
+                    "只读 patch_preview 请使用 retopo preview，另存副本使用 patch_apply")
     return doc
 
 
@@ -136,9 +145,20 @@ def parse(product, args):
         description.add_argument("--action")
         kind = "actions 数组，逐项指定 action" if domain == WORKBENCH else "单个 action，fit / refit / loft"
         run = sub.add_parser("run", allow_abbrev=False, description=kind, help="另存副本并在独立进程核对")
-        run.add_argument("project", type=Path, metavar="FILE")
-        run.add_argument("--expected-sha256", required=True, help="inspect 返回的 data.input_sha256")
-        run.add_argument("--request", required=True, type=Path, help="UTF-8 JSON，" + kind)
+        commands = [run]
+        if domain == WORKBENCH:
+            run.epilog = ("patch_apply 须重放预览参数。mode=rim_fit 在应用时绑定二级细分与几何节点，"
+                          "贴合偏差超限则拒绝。修改拓扑须退回重做。")
+            commands.append(sub.add_parser(
+                "preview", allow_abbrev=False, help="只读预览选区重铺方案",
+                description="可先 start、mark，末项 patch_preview。返回 data.preview，不写工程。"
+                            "倒角与顶环用 mode=rim，需细分贴合时用 mode=rim_fit，二者仅预览控制笼。"
+                            "扭曲槽壁用 mode=faceted。"
+                            "参数说明见 retopo describe --action patch_preview。"))
+        for command in commands:
+            command.add_argument("project", type=Path, metavar="FILE")
+            command.add_argument("--expected-sha256", required=True, help="inspect 返回的 data.input_sha256")
+            command.add_argument("--request", required=True, type=Path, help="UTF-8 JSON，" + kind)
         run.add_argument("--output", required=True, type=Path, help="work 或 runtime/audit 下全新的 .blend 路径")
     if domain == WORKBENCH:
         sub.add_parser("open", help="打开独立双面板窗口，退出时返回副本路径").add_argument("project", type=Path)
@@ -169,9 +189,41 @@ def describe(product, action):
     if domain == WORKBENCH:
         contract = importlib.import_module("retopo_runtime.04.rt_workbench.contract")
         data.update(ok=True, kinds=contract.KINDS, commands=["retopo describe [--action NAME]", "retopo inspect FILE",
+                    "retopo preview FILE --expected-sha256 SHA --request INPUT.json",
                     "retopo run FILE --expected-sha256 SHA --request INPUT.json --output NEW.blend", "retopo open FILE"],
                     template={"actions": [{"action": "start", "object": "Sleeve"}, {"action": "ring", "segments": 48,
                                                                                       "diameter_mm": 2}]})
+        if any(a["action"] in ("patch_preview", "patch_apply") for a in actions):
+            demo = dict(action="patch_preview", seed_face=0, angle_deg=20, size_mm=2.75)
+            data["patch"] = dict(
+                preview={"actions": [{"action": "start", "object": "Sleeve"}, demo]},
+                selection="faces、seed_face + angle_deg 或当前坏区标记。已有工作台时省略 start。",
+                layout="mode 默认 auto，只在 strip、transition 之间选。rim、rim_fit 和 faceted 必须显式指定。"
+                       "普通面带按 rows 或 size_mm 分排。axis 为世界方向，"
+                       "sides 为两条同向的顶点号链。候选数 limit 为 1–8。",
+                rim="mode=rim 保留内外圈。选中完整倒角和顶部平环，或将 seed_face 放在平环上，"
+                    "向外扩一圈倒角。rows 只控制平环过渡排数，默认估算至少 5 排。请核对扩选范围。",
+                rim_fit="mode=rim_fit 沿用 rim 选区、排数与控制笼方案。预览各项 options[].profile 均为 rim，"
+                        "max_sample_mm 仅表示控制笼偏差。max_error_mm 须大于 0，默认及上限均为 0.01 毫米。"
+                        "仅 patch_apply 绑定二级细分（SUBSURF）与几何节点并验收实际贴合偏差，超限拒绝。"
+                        "读取 state.last.fit.bound_mm 和 state.last.editable_loops。只接收固定拓扑的移点，改线先退回。",
+                faceted="mode=faceted 适用于扭曲槽壁，沿原网格的 loop_triangles 重铺并保留内外圈。"
+                        "固定 3 排，省略 rows 与 size_mm，面数会增加。",
+                avoidance="avoid_edges、avoid_faces 或世界坐标 avoid_points（米）。clearance_mm 单位为毫米。",
+                preservation="双向采样 max_error_mm 默认 0.01 毫米。carry_crease=true 仅允许平面过渡延用区内一致的正折痕值。",
+                result="核对 selected 面数、selected_faces 和 boundary_segments。options 每稿返回 rows 排数、"
+                       "quads 四边面数、max_sample_mm 最大采样偏差和 near_poles 未满足软避让的极点数。"
+                       "确认范围和误差后再提交，应用后读 state.last.patch_faces 复查。",
+                apply="确认 data.preview.options 后，保留输入、前置步骤与参数。将末项改为 patch_apply，"
+                      "传入 data.preview.token 和所选方案的整数 id 作为 choice，使用 retopo run 另存。",
+            )
+            if action:
+                data["template"] = data["patch"]["preview"]
+                if actions[0]["action"] == "patch_apply":
+                    data["template"] = {"actions": [
+                        dict(action="start", object="Sleeve"),
+                        dict(demo, action="patch_apply", token="<data.preview.token>", choice=0),
+                    ]}
     else:
         data.update(usage={a["action"]: a["usage"].removeprefix(domain + " ") for a in actions},
                     source="absolute project .blend", request="UTF-8 JSON, one action")
@@ -218,11 +270,13 @@ def process(domain, binary, state, timeout, args):
         require(args.project.is_absolute() and project.is_relative_to(ROOT), "角色输入限项目内绝对路径")
     key = digest(project)
     writing = args.command == "run"
-    if writing:
+    preview = args.command == "preview"
+    if writing or preview:
         require(args.expected_sha256.lower() == key, "文件版本已改变，请重新 inspect")
-        require(domain != PERSON or args.output.is_absolute(), "角色输出请用绝对路径")
-        dest = writable(args.output)
-        doc = read_request(args.request, domain)
+        if writing:
+            require(domain != PERSON or args.output.is_absolute(), "角色输出请用绝对路径")
+            dest = writable(args.output)
+        doc = read_request(args.request, domain, preview=preview)
     elif domain == APPEARANCE:
         require(args.sha256.lower() == key, "Source revision changed")
     jobs = state / "jobs" / domain
@@ -247,6 +301,13 @@ def process(domain, binary, state, timeout, args):
             require(response.get("ok"), response.get("error", "工作台执行失败"))
             return response
 
+        if preview:
+            # No 'stage' is supplied. Any temporary start/mark actions vanish with Blender.
+            out = call(project, "preview", doc)
+            require(digest(project) == key, "预览期间文件改变，请重新 inspect")
+            result = out["events"][-1]["result"]
+            return dict(ok=True, build=out["build"], input_sha256=key, persisted=False,
+                        preview=result, events=out["events"])
         if not writing:
             request = {"actions": []} if domain == WORKBENCH else dict(action="inspect", object=args.mesh)
             out = call(project, "inspect", request)
@@ -286,8 +347,8 @@ def dispatch(binary, version, options, product, args, *, compact=False):
         parsed = parse(product, args)
         if parsed is None:
             return 0
-        if "--timeout" in values and (domain == QUEUE or parsed.command not in ("inspect", "run")):
-            raise Failure("UNSUPPORTED", "仅后台 inspect 和非队列 run 接受 --timeout，队列请用清单 timeout_s")
+        if "--timeout" in values and (domain == QUEUE or parsed.command not in ("inspect", "preview", "run")):
+            raise Failure("UNSUPPORTED", "仅后台 inspect、preview 和非队列 run 接受 --timeout，队列请用清单 timeout_s")
         timeout = float(values.get("--timeout", 1500 if domain == PERSON else 180))
         require(math.isfinite(timeout) and timeout > 0, "需要正数秒数")
         code = 0
